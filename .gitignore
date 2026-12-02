@@ -1,0 +1,38 @@
+﻿# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+*.key
+
+# Raw logs and sensitive data
+*.log
+datasets/raw/
+datasets/private/
+
+# Virtual machines and installers
+*.iso
+*.vdi
+*.vmdk
+*.ova
+*.7z
+
+# Runtime files
+*.db
+*.sqlite3
+runtime/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
