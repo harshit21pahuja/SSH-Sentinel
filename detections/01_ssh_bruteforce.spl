@@ -1,6 +1,8 @@
 index=ssh_sentinel sourcetype=linux_secure "Failed password"
-| rex field=_raw "Failed password for (?:invalid user )?(?<username>[^ ]+) from (?<src_ip>[^ ]+) port (?<src_port>[0-9]+)"
+| rex field=_raw "sshd[[][0-9]+[]]:[ ]+(?:message repeated (?<repeat_count>[0-9]+) times:[ ]*[[][ ]*)?Failed password for (?:invalid user )?(?<username>[^ ]+) from (?<src_ip>[^ ]+) port (?<src_port>[0-9]+)"
+| eval failure_weight=coalesce(tonumber(repeat_count),1)
 | bin _time span=5m
-| stats count AS failed_attempts BY _time, host, src_ip, username
+| stats sum(failure_weight) AS failed_attempts count AS log_rows BY _time, host, src_ip, username
 | where failed_attempts >= 5
 | eval detection="Suspected SSH Brute Force", severity="medium"
+| sort 0 - _time
