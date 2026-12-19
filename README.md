@@ -1,4 +1,4 @@
-﻿# SSH Sentinel
+# SSH Sentinel
 
 ### SSH Threat Detection and Automated Incident Response using Splunk
 
@@ -44,15 +44,16 @@ investigating, and responding to SSH authentication attacks.
 - Bash
 - OpenSSH
 - VirtualBox
+- Docker
 - Git and GitHub
 
 ## Lab Environment
 
 | System | Role | IP Address |
 |--------|------|------------|
-| Windows 11 | SIEM Server | 192.168.43.1 |
+| Kali Linux | Host and security testing | 192.168.43.1 |
 | Ubuntu Server | SSH Server | 192.168.43.10 |
-| Kali Linux | Security Testing | 192.168.43.20 |
+| Splunk Enterprise (Docker) | SIEM | 192.168.43.1:9997 |
 
 Network: 192.168.43.0/24
 Network Mode: Host-only
@@ -63,7 +64,7 @@ local laboratory environment.
 
 ## Development Status
 
-Phase 1: Infrastructure Setup - In Progress
+Phase 1: Infrastructure Setup - Completed
 
 All detection and response capabilities listed above
 are planned features until implemented and validated.
