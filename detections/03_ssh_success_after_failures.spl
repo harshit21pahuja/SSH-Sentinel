@@ -1,0 +1,12 @@
+index=ssh_sentinel sourcetype=linux_secure ("Failed password" OR "Accepted password")
+| rex field=_raw "sshd[[][0-9]+[]]:[ ]+(?:message repeated (?<repeat_count>[0-9]+) times:[ ]*[[][ ]*)?(?<action>Accepted|Failed) password for (?:invalid user )?(?<username>[^ ]+) from (?<src_ip>[^ ]+) port (?<src_port>[0-9]+)"
+| eval failure_weight=if(action="Failed",coalesce(tonumber(repeat_count),1),0)
+| sort 0 _time
+| streamstats count(eval(action="Accepted")) AS completed_logins BY host, src_ip, username
+| eval attempt_group=coalesce(completed_logins,0)-if(action="Accepted",1,0)
+| streamstats time_window=5m sum(failure_weight) AS prior_failures BY host, src_ip, username, attempt_group
+| where action="Accepted" AND prior_failures >= 5
+| addinfo
+| where _time >= info_max_time-300
+| eval detection="Successful SSH Login After Repeated Failures", severity="high"
+| table _time, host, src_ip, username, prior_failures, action, detection, severity
