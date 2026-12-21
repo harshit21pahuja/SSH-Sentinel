@@ -3,7 +3,8 @@
 
 Preserves schedule, permissions, thresholds, and alert actions while replacing
 any synthetic makeresults test query with the production SPL rule, then verifies
-the updated saved search and runs a read-only historical check against index=ssh_sentinel.
+that the saved SPL matches the repository rule and runs a read-only oneshot
+search via servicesNS/.../search/jobs (exec_mode=oneshot).
 """
 
 from __future__ import annotations
@@ -45,38 +46,42 @@ def call(method, path, form=None):
     data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
-            return resp.status, json.loads(resp.read().decode("utf-8"))
+        with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+            return resp.status, resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
-        return exc.code, {"error": exc.read().decode("utf-8", errors="replace")}
+        return exc.code, exc.read().decode("utf-8", errors="replace")
 
 alert_q = urllib.parse.quote(req_data["alert_name"])
 owner = urllib.parse.quote(req_data["owner"])
 app = urllib.parse.quote(req_data["app"])
 saved_path = f"servicesNS/{owner}/{app}/saved/searches/{alert_q}?output_mode=json"
 
-status, current = call("GET", saved_path)
+status, current_body = call("GET", saved_path)
 if status in (401, 403):
     print(json.dumps({"ok": False, "status": status, "stage": "auth", "detail": "Invalid Splunk credentials or token."}))
     sys.exit(0)
 if status != 200:
-    print(json.dumps({"ok": False, "status": status, "stage": "get_saved_search", "detail": current}))
+    print(json.dumps({"ok": False, "status": status, "stage": "get_saved_search", "detail": current_body}))
     sys.exit(0)
 
-post_status, post_payload = call("POST", saved_path, {"search": req_data["spl_query"]})
+post_status, post_body = call("POST", saved_path, {"search": req_data["spl_query"]})
 if post_status not in (200, 201):
-    print(json.dumps({"ok": False, "status": post_status, "stage": "update_saved_search", "detail": post_payload}))
+    print(json.dumps({"ok": False, "status": post_status, "stage": "update_saved_search", "detail": post_body}))
     sys.exit(0)
 
-ver_status, verified = call("GET", saved_path)
+ver_status, ver_body = call("GET", saved_path)
 if ver_status != 200:
-    print(json.dumps({"ok": False, "status": ver_status, "stage": "verify_saved_search", "detail": verified}))
+    print(json.dumps({"ok": False, "status": ver_status, "stage": "verify_saved_search", "detail": ver_body}))
     sys.exit(0)
 
+verified = json.loads(ver_body)
 content = (verified.get("entry") or [{}])[0].get("content", {})
-oneshot_status, oneshot = call(
+saved_search_spl = str(content.get("search", "")).strip()
+
+# Use documented search/jobs endpoint with exec_mode=oneshot for non-streaming historical SPL.
+oneshot_status, oneshot_body = call(
     "POST",
-    f"servicesNS/{owner}/{app}/search/jobs/export?output_mode=json",
+    f"servicesNS/{owner}/{app}/search/jobs?output_mode=json",
     {
         "search": f"search {req_data['spl_query']}",
         "earliest_time": "-7d@h",
@@ -94,9 +99,11 @@ print(
             "earliest_time": content.get("dispatch.earliest_time"),
             "latest_time": content.get("dispatch.latest_time"),
             "alert_severity": content.get("alert.severity"),
-            "contains_makeresults": "makeresults" in str(content.get("search", "")).lower(),
+            "actions": content.get("actions"),
+            "saved_search_spl": saved_search_spl,
+            "contains_makeresults": "makeresults" in saved_search_spl.lower(),
             "oneshot_status": oneshot_status,
-            "historical_matches_7d": len(oneshot.get("results", [])) if isinstance(oneshot, dict) and "results" in oneshot else 0,
+            "oneshot_body": oneshot_body,
         }
     )
 )
@@ -113,6 +120,52 @@ def load_spl_query(spl_path: Path = DEFAULT_SPL_PATH) -> str:
     if "index=ssh_sentinel" not in spl:
         raise ValueError(f"SPL file must query index=ssh_sentinel: {spl_path}")
     return spl
+
+
+def parse_oneshot_results(status_code: int, body_text: str) -> list[dict[str, Any]]:
+    """Parse and strictly validate a Splunk search/jobs (exec_mode=oneshot) JSON response."""
+    if status_code not in (200, 201):
+        raise RuntimeError(f"Splunk oneshot search failed (HTTP {status_code}): {body_text[:300]}")
+    try:
+        payload = json.loads(body_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Malformed JSON from Splunk oneshot search: {exc}") from exc
+    if not isinstance(payload, dict) or "results" not in payload or not isinstance(payload["results"], list):
+        raise ValueError("Unexpected Splunk oneshot response structure: missing 'results' list.")
+    return payload["results"]
+
+
+def validate_verification_payload(raw_result: dict[str, Any], expected_spl: str) -> dict[str, Any]:
+    """Validate saved search content and parse oneshot results without silent fallbacks."""
+    if not raw_result.get("ok"):
+        raise RuntimeError(
+            f"Splunk REST error ({raw_result.get('stage')}, HTTP {raw_result.get('status')}): {raw_result.get('detail')}"
+        )
+
+    saved_spl = str(raw_result.get("saved_search_spl", "")).strip()
+    if saved_spl != expected_spl.strip():
+        raise RuntimeError("Verified saved search SPL does not match detections/04_ssh_low_and_slow.spl.")
+
+    if raw_result.get("contains_makeresults"):
+        raise RuntimeError("Verified saved search still contains synthetic makeresults.")
+
+    results = parse_oneshot_results(
+        int(raw_result.get("oneshot_status", 0)),
+        str(raw_result.get("oneshot_body", "")),
+    )
+    return {
+        "ok": True,
+        "title": raw_result.get("title"),
+        "cron_schedule": raw_result.get("cron_schedule"),
+        "earliest_time": raw_result.get("earliest_time"),
+        "latest_time": raw_result.get("latest_time"),
+        "alert_severity": raw_result.get("alert_severity"),
+        "actions": raw_result.get("actions"),
+        "contains_makeresults": False,
+        "spl_matches_repo": True,
+        "oneshot_status": int(raw_result["oneshot_status"]),
+        "historical_matches_7d": len(results),
+    }
 
 
 def update_alert_via_docker_rest(
@@ -155,10 +208,11 @@ def update_alert_via_docker_rest(
     proc = subprocess.run(cmd, input=payload, text=True, capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(f"Docker exec failed (exit {proc.returncode}): {proc.stderr.strip()}")
-    result = json.loads(proc.stdout.strip())
-    if not result.get("ok"):
-        raise RuntimeError(f"Splunk REST error ({result.get('stage')}, HTTP {result.get('status')}): {result.get('detail')}")
-    return result
+    try:
+        raw_result = json.loads(proc.stdout.strip())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Malformed JSON from container helper: {proc.stdout}") from exc
+    return validate_verification_payload(raw_result, spl_query)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

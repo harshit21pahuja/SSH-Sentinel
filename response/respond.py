@@ -90,6 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         authorized_target_hosts=authorized,
     )
 
+    action_requested = bool(args.rollback_expired or args.unblock or args.input or args.status)
+    if not action_requested:
+        print("No action requested. Pass --input, --rollback-expired, --unblock, or --status.", file=sys.stderr)
+        return 1
+
     outputs: list[Any] = []
     if args.rollback_expired:
         outputs.extend(engine.rollback_expired())
@@ -101,11 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.status:
         outputs.append({"blocks": engine.list_blocks()})
 
-    if not outputs:
-        print("No action requested. Pass --input, --rollback-expired, --unblock, or --status.", file=sys.stderr)
-        return 1
-
     print(json.dumps(outputs, indent=2))
+    failed_actions = {
+        "block_failed",
+        "rollback_failed",
+        "rollback_refused_dry_run_isolation",
+        "rollback_refused_unowned_rule",
+    }
+    if any(isinstance(item, dict) and item.get("action") in failed_actions for item in outputs):
+        return 1
     return 0
 
 

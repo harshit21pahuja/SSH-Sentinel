@@ -123,7 +123,21 @@ class ResponseEngine:
         risk_score = int(float(event.get("risk_score", 0)))
         target_host = str(event.get("host") or event.get("target_host") or "").strip().lower()
 
-        if target_host and self.authorized_target_hosts and target_host not in self.authorized_target_hosts:
+        if not self.firewall.dry_run:
+            if not self.authorized_target_hosts or not target_host or target_host not in self.authorized_target_hosts:
+                decision = {
+                    "timestamp_utc": _iso(ts),
+                    "action": "skipped_unauthorized_target_host",
+                    "src_ip": src_ip,
+                    "target_host": target_host or None,
+                    "rule_id": rule_id,
+                    "risk_score": risk_score,
+                    "reason": "Live execution requires a valid authorized target host.",
+                    "dry_run": False,
+                }
+                self._append_audit(decision)
+                return decision
+        elif target_host and self.authorized_target_hosts and target_host not in self.authorized_target_hosts:
             decision = {
                 "timestamp_utc": _iso(ts),
                 "action": "skipped_unauthorized_target_host",
@@ -132,7 +146,7 @@ class ResponseEngine:
                 "rule_id": rule_id,
                 "risk_score": risk_score,
                 "reason": f"Target host '{target_host}' is not in authorized SSH server list.",
-                "dry_run": self.firewall.dry_run,
+                "dry_run": True,
             }
             self._append_audit(decision)
             return decision
@@ -273,13 +287,24 @@ class ResponseEngine:
                 self._append_audit(refusal)
                 return refusal
 
-            if entry.get("rule_tag") and entry.get("rule_tag") != RULE_TAG:
+            if not self.firewall.dry_run:
+                if entry.get("rule_tag") != RULE_TAG:
+                    refusal = {
+                        "timestamp_utc": _iso(ts),
+                        "action": "rollback_refused_unowned_rule",
+                        "src_ip": normalized_ip,
+                        "reason": f"Live rollback requires rule_tag '{RULE_TAG}' (found '{entry.get('rule_tag')}').",
+                        "dry_run": False,
+                    }
+                    self._append_audit(refusal)
+                    return refusal
+            elif entry.get("rule_tag") and entry.get("rule_tag") != RULE_TAG:
                 refusal = {
                     "timestamp_utc": _iso(ts),
                     "action": "rollback_refused_unowned_rule",
                     "src_ip": normalized_ip,
                     "reason": f"Rule tag '{entry.get('rule_tag')}' does not match '{RULE_TAG}'.",
-                    "dry_run": self.firewall.dry_run,
+                    "dry_run": True,
                 }
                 self._append_audit(refusal)
                 return refusal

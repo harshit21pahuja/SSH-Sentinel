@@ -62,10 +62,13 @@ Network: `192.168.43.0/24` (Host-only, DHCP disabled). All security testing is r
 
 ## Development Status & Validation Boundaries
 
-- **Phase 1 — Infrastructure & NTP Sync**: Live-verified ([docs/time_synchronization.md](docs/time_synchronization.md)).
-- **Phase 2 — SPL Detections & SOC Dashboard**: `01`–`03` live-validated; `04` remains `PARTIALLY VALIDATED` (saved alert in Splunk still holds synthetic `| makeresults` test query). Dashboard deployed & verified on Splunk `10.6.2.5` ([docs/dashboard_deployment.md](docs/dashboard_deployment.md)).
-- **Phase 3 — Enrichment & Risk Scoring**: Implemented & offline-tested ([docs/enrichment_and_risk_scoring.md](docs/enrichment_and_risk_scoring.md)). Uses local synthetic IOCs (`feed_type: synthetic_test_ioc`), not live external threat feeds.
-- **Phase 4 — Automated Response & TTL Rollback**: Implemented & offline-tested with mocked firewall runners ([docs/incident_response.md](docs/incident_response.md)). Live `ufw`/`iptables` execution and `systemd` timer activation are intentionally disabled by default pending explicit operator approval.
-- **Phase 5 — Incident Reporting & CI**: Implemented & offline-tested ([incident-reports/generate_report.py](incident-reports/generate_report.py), [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- **Phase 1 — Infrastructure & NTP Sync**: **Live-validated** ([docs/time_synchronization.md](docs/time_synchronization.md)).
+- **Phase 2 — SPL Detections & SOC Dashboard**:
+  - `SSH-SENTINEL-001`–`003`: **Live-validated** in lab and offline-tested.
+  - `SSH-SENTINEL-004` (Low-and-Slow): **Deployed** (`contains_makeresults=false`, `5 * * * *`, `-1h@h` to `@h` on 2026-12-22), **offline-tested**, and **partially live-validated** (`historical_matches_7d=0` reported prior to fixing `search/jobs` oneshot parsing; scheduled indexed positive test pending).
+  - SOC Dashboard: **Deployed & live-verified** on Splunk `10.6.2.5` ([docs/dashboard_deployment.md](docs/dashboard_deployment.md)).
+- **Phase 3 — Enrichment & Risk Scoring**: **Implemented & offline-tested** ([docs/enrichment_and_risk_scoring.md](docs/enrichment_and_risk_scoring.md)). Uses local synthetic IOCs (`feed_type: synthetic_test_ioc`), not live external threat feeds.
+- **Phase 4 — Automated Response & TTL Rollback**: **Implemented & offline-tested** with mocked firewall runners ([docs/incident_response.md](docs/incident_response.md)). Live `ufw`/`iptables` execution and `systemd` timer activation are intentionally disabled pending explicit operator approval.
+- **Phase 5 — Incident Reporting & CI**: **Implemented & offline-tested** ([incident-reports/generate_report.py](incident-reports/generate_report.py), [.github/workflows/ci.yml](.github/workflows/ci.yml); GitHub Actions passed 30/30 tests at `5f15eee`).
 
-See [docs/final_validation_report.md](docs/final_validation_report.md) for the complete offline vs. live validation matrix and known limitations.
+See [docs/final_validation_report.md](docs/final_validation_report.md) for the complete implemented / offline-tested / deployed / live-validated matrix and known limitations.

@@ -60,8 +60,15 @@ def test_allowlist_and_risk_threshold_enforcement(tmp_path: Path) -> None:
 
     # Protected Kali management host (192.168.43.1) and Ubuntu target (192.168.43.10) are allowlisted
     for protected_ip in ("192.168.43.1", "192.168.43.10"):
-        res_allow = engine.process_event({"rule_id": "SSH-SENTINEL-003", "src_ip": protected_ip, "risk_score": 95})
+        res_allow = engine.process_event(
+            {"rule_id": "SSH-SENTINEL-003", "src_ip": protected_ip, "host": "ssh-sentinel-server", "risk_score": 95}
+        )
         assert res_allow["action"] == "skipped_allowlisted"
+    assert executed == []
+
+    # Missing target host fails closed in live mode
+    res_missing_host = engine.process_event({"rule_id": "SSH-SENTINEL-003", "src_ip": "198.51.100.42", "risk_score": 95})
+    assert res_missing_host["action"] == "skipped_unauthorized_target_host"
     assert executed == []
 
     # Unauthorized target host is skipped
@@ -72,7 +79,9 @@ def test_allowlist_and_risk_threshold_enforcement(tmp_path: Path) -> None:
     assert executed == []
 
     # Below risk threshold
-    res_low = engine.process_event({"rule_id": "SSH-SENTINEL-001", "src_ip": "198.51.100.42", "risk_score": 55})
+    res_low = engine.process_event(
+        {"rule_id": "SSH-SENTINEL-001", "src_ip": "198.51.100.42", "host": "ssh-sentinel-server", "risk_score": 55}
+    )
     assert res_low["action"] == "skipped_below_threshold"
     assert executed == []
 
@@ -94,7 +103,12 @@ def test_temporary_block_idempotency_and_ttl_rollback(tmp_path: Path) -> None:
     )
 
     t0 = datetime(2026, 12, 22, 4, 0, 0, tzinfo=timezone.utc)
-    evt = {"rule_id": "SSH-SENTINEL-003", "src_ip": "198.51.100.42", "risk_score": 85}
+    evt = {
+        "rule_id": "SSH-SENTINEL-003",
+        "src_ip": "198.51.100.42",
+        "host": "ssh-sentinel-server",
+        "risk_score": 85,
+    }
 
     res1 = engine.process_event(evt, now=t0)
     assert res1["action"] == "temporary_block_applied"
@@ -168,7 +182,9 @@ def test_dry_run_isolation_backend_consistency_and_rollback_failure(tmp_path: Pa
     live_engine = ResponseEngine(
         firewall=live_fw, state_path=live_state, simulated_state_path=sim_state, audit_path=audit
     )
-    live_res = live_engine.process_event({"rule_id": "SSH-SENTINEL-003", "src_ip": "198.51.100.42", "risk_score": 90})
+    live_res = live_engine.process_event(
+        {"rule_id": "SSH-SENTINEL-003", "src_ip": "198.51.100.42", "host": "ssh-sentinel-server", "risk_score": 90}
+    )
     assert live_res["action"] == "temporary_block_applied"
     assert live_state.exists() and not sim_state.exists()
 
@@ -206,3 +222,46 @@ def test_systemd_units_exist_with_safety_flags() -> None:
     timer = (REPO_ROOT / "response" / "systemd" / "ssh-sentinel-rollback.timer").read_text(encoding="utf-8")
     assert "--rollback-expired --execute --confirm-live-firewall" in svc
     assert "Persistent=true" in timer
+
+
+def test_cli_rollback_expired_noop_and_failure_exit_codes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = tmp_path / "blocks.json"
+    audit = tmp_path / "audit.jsonl"
+
+    # --rollback-expired with no expired entries returns exit code 0
+    rc_noop = respond.main(["--rollback-expired", "--state-file", str(state), "--audit-file", str(audit)])
+    assert rc_noop == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+    # Live rollback rejects missing rule_tag
+    live_state = tmp_path / "live_blocks.json"
+    live_state.write_text(
+        json.dumps({"blocks": {"198.51.100.42": {"src_ip": "198.51.100.42", "status": "active", "backend": "ufw"}}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        respond,
+        "FirewallBackend",
+        lambda backend, dry_run: FirewallBackend(
+            backend=backend,
+            dry_run=dry_run,
+            runner=lambda cmd: CommandResult(returncode=0),
+        ),
+    )
+    rc_unowned = respond.main(
+        [
+            "--unblock",
+            "198.51.100.42",
+            "--execute",
+            "--confirm-live-firewall",
+            "--state-file",
+            str(live_state),
+            "--audit-file",
+            str(audit),
+        ]
+    )
+    assert rc_unowned == 1
+    out_unowned = json.loads(capsys.readouterr().out)
+    assert out_unowned[0]["action"] == "rollback_refused_unowned_rule"
