@@ -64,7 +64,8 @@ local laboratory environment.
 
 ## Development Status
 
-Phase 1: Infrastructure Setup - Completed
-
-All detection and response capabilities listed above
-are planned features until implemented and validated.
+- **Phase 1 — Infrastructure & Time Synchronization**: Completed ([time_synchronization.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/time_synchronization.md))
+- **Phase 2 — SPL Detection Rules & SOC Dashboard**: Implemented (`detections/01`–`04`, `dashboards/`); `01`–`03` validated, `04` pending scheduled positive verification, polished dashboard ready for redeploy
+- **Phase 3 — Threat Intel Enrichment & Risk Scoring**: Implemented & offline-tested (`enrichment/`, [enrichment_and_risk_scoring.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/enrichment_and_risk_scoring.md))
+- **Phase 4 — Automated Incident Response & TTL Rollback**: Implemented & offline-tested (`response/`, [incident_response.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/incident_response.md))
+- **Phase 5 — Incident Reporting, MITRE ATT&CK & MTTD/MTTR**: Implemented & offline-tested (`incident-reports/`, `architecture/`)

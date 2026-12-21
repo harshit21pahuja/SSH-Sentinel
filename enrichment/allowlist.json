@@ -1,0 +1,26 @@
+{
+  "description": "Trusted IP allowlist for SSH Sentinel enrichment and response safety controls.",
+  "entries": [
+    {
+      "cidr": "127.0.0.0/8",
+      "label": "localhost-ipv4",
+      "role": "loopback",
+      "suppress_auto_block": true,
+      "risk_delta": -30
+    },
+    {
+      "cidr": "::1/128",
+      "label": "localhost-ipv6",
+      "role": "loopback",
+      "suppress_auto_block": true,
+      "risk_delta": -30
+    },
+    {
+      "cidr": "192.168.43.10/32",
+      "label": "ubuntu-ssh-target",
+      "role": "monitored_server",
+      "suppress_auto_block": true,
+      "risk_delta": 0
+    }
+  ]
+}

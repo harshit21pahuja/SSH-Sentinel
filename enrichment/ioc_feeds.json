@@ -1,0 +1,12 @@
+{
+  "description": "Local offline threat intelligence IOC feed for SSH Sentinel.",
+  "indicators": [
+    {
+      "cidr": "198.51.100.42/32",
+      "source": "lab-synthetic-feed",
+      "category": "ssh_scanner",
+      "confidence": 90,
+      "notes": "Synthetic documentation-range IOC for offline enrichment testing"
+    }
+  ]
+}

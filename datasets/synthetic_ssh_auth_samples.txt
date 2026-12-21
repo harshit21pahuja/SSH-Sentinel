@@ -1,0 +1,10 @@
+Dec 19 15:40:01 ssh-sentinel-server sshd[1024]: Failed password for harshit from 198.51.100.42 port 51200 ssh2
+Dec 19 15:40:05 ssh-sentinel-server sshd[1024]: message repeated 2 times: [ Failed password for harshit from 198.51.100.42 port 51200 ssh2]
+Dec 19 15:40:10 ssh-sentinel-server sshd[1024]: Failed password for harshit from 198.51.100.42 port 51200 ssh2
+Dec 19 15:40:14 ssh-sentinel-server sshd[1024]: Failed password for harshit from 198.51.100.42 port 51200 ssh2
+Dec 19 15:40:20 ssh-sentinel-server sshd[1024]: Accepted password for harshit from 198.51.100.42 port 51200 ssh2
+Dec 19 15:45:01 ssh-sentinel-server sshd[1099]: Failed password for invalid user guest1 from 192.0.2.25 port 44001 ssh2
+Dec 19 15:45:08 ssh-sentinel-server sshd[1099]: Failed password for invalid user guest2 from 192.0.2.25 port 44002 ssh2
+Dec 19 15:45:15 ssh-sentinel-server sshd[1099]: Failed password for invalid user guest3 from 192.0.2.25 port 44003 ssh2
+Dec 19 15:45:22 ssh-sentinel-server sshd[1099]: Failed password for invalid user guest4 from 192.0.2.25 port 44004 ssh2
+Dec 19 15:45:29 ssh-sentinel-server sshd[1099]: Failed password for invalid user guest5 from 192.0.2.25 port 44005 ssh2
