@@ -4,68 +4,68 @@
 
 ## Project Overview
 
-SSH Sentinel is a cybersecurity project designed to simulate
-a Security Operations Center (SOC) environment for detecting,
-investigating, and responding to SSH authentication attacks.
+SSH Sentinel is a cybersecurity project simulating a Security Operations Center (SOC) pipeline for detecting, prioritizing, investigating, and responding to SSH authentication attacks in an isolated lab environment.
 
-## Objectives
+## Architecture
 
-- Collect and analyze Linux SSH authentication logs.
-- Detect brute-force and password-spraying attacks.
-- Identify suspicious successful logins following failed attempts.
-- Correlate security events using Splunk SPL.
-- Implement explainable risk-based alert prioritization.
-- Automate incident response with safety controls.
-- Build an interactive SOC monitoring dashboard.
-- Evaluate detection accuracy and response effectiveness.
+```mermaid
+flowchart LR
+    U["Ubuntu SSH Server (192.168.43.10)"] -->|"Splunk UF (TCP 9997)"| S["Splunk Enterprise Docker (192.168.43.1)"]
+    S -->|"index=ssh_sentinel / linux_secure"| D["SPL Detections (01-04)"]
+    D -->|"Dashboard Studio v2"| UI["SOC Dashboard (127.0.0.1:8000)"]
+    D -->|"Detection Export"| E["Enrichment & Risk Scorer (enrichment/)"]
+    E -->|"Allowlist + Risk >= 70"| R["Automated Response & TTL Rollback (response/)"]
+    E -->|"Timeline + MTTD/MTTR"| IR["Incident Reports (incident-reports/)"]
+    R --> IR
+```
 
-## Planned Differentiating Features
+See [architecture/ssh_sentinel_architecture.md](architecture/ssh_sentinel_architecture.md) for network and security boundaries.
 
-- Multi-pattern SSH attack detection
-- Low-and-slow attack detection
-- Behavioral anomaly detection
-- Risk-based incident prioritization
-- Threat intelligence enrichment
-- Automated incident response with IP allowlisting
-- Temporary blocking and automatic rollback
-- Incident timeline reconstruction
-- MITRE ATT&CK mapping
-- False-positive analysis
-- MTTD and MTTR measurement
-- Reproducible detection testing
+## Detection Coverage & MITRE ATT&CK Mapping
 
-## Technology Stack
-
-- Splunk Enterprise
-- Splunk Universal Forwarder
-- Ubuntu Server 24.04 LTS
-- Kali Linux
-- Python
-- Bash
-- OpenSSH
-- VirtualBox
-- Docker
-- Git and GitHub
+| Rule ID | Detection | MITRE Technique | Tactic | Validation Status |
+|---|---|---|---|---|
+| `SSH-SENTINEL-001` | [SSH Brute Force](detections/01_ssh_bruteforce.spl) | `T1110.001` | Credential Access | Live lab & offline tested ([report](tests/01_ssh_bruteforce_validation.md)) |
+| `SSH-SENTINEL-002` | [SSH Password Spraying](detections/02_ssh_password_spraying.spl) | `T1110.003` | Credential Access | Live lab & offline tested ([report](tests/02_ssh_password_spraying_validation.md)) |
+| `SSH-SENTINEL-003` | [Successful Login After Failures](detections/03_ssh_success_after_failures.spl) | `T1078` | Credential Access / Initial Access | Live lab & offline tested ([report](tests/03_ssh_success_after_failures_validation.md)) |
+| `SSH-SENTINEL-004` | [Low-and-Slow SSH Brute Force](detections/04_ssh_low_and_slow.spl) | `T1110.001` | Credential Access | Partially validated ([report](tests/04_ssh_low_and_slow_validation.md)) |
 
 ## Lab Environment
 
 | System | Role | IP Address |
-|--------|------|------------|
-| Kali Linux | Host and security testing | 192.168.43.1 |
-| Ubuntu Server | SSH Server | 192.168.43.10 |
-| Splunk Enterprise (Docker) | SIEM | 192.168.43.1:9997 |
+|---|---|---|
+| Kali Linux | Host, Splunk Docker host, security testing | `192.168.43.1` |
+| Ubuntu Server 24.04 LTS | Monitored SSH Server | `192.168.43.10` |
+| Splunk Enterprise 10.6.2.5 (Docker) | SIEM (`index=ssh_sentinel`, `sourcetype=linux_secure`) | `192.168.43.1:9997` (Forwarder), `127.0.0.1:8000` (Web) |
 
-Network: 192.168.43.0/24
-Network Mode: Host-only
-DHCP: Disabled
+Network: `192.168.43.0/24` (Host-only, DHCP disabled). All security testing is restricted to the authorized local laboratory environment.
 
-All security testing is restricted to the authorized
-local laboratory environment.
+## Quick Start & Reproducible Dry-Run Demo
 
-## Development Status
+1. Install Python dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Run the offline test suite and Dashboard Studio validation:
+   ```bash
+   python3 -m pytest -v tests/
+   python3 dashboards/deploy_dashboard.py --dry-run
+   ```
+3. Run the end-to-end dry-run pipeline (synthetic logs -> detection -> enrichment -> allowlist-guarded dry-run response -> incident report):
+   ```bash
+   python3 scripts/run_e2e_demo.py
+   ```
+4. Deploy the SOC dashboard to `ssh-sentinel-splunk` without exposing port `8089` (see [docs/dashboard_deployment.md](docs/dashboard_deployment.md)):
+   ```bash
+   python3 dashboards/deploy_dashboard.py --mode docker-rest --sudo
+   ```
 
-- **Phase 1 — Infrastructure & Time Synchronization**: Completed ([time_synchronization.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/time_synchronization.md))
-- **Phase 2 — SPL Detection Rules & SOC Dashboard**: Implemented (`detections/01`–`04`, `dashboards/`); `01`–`03` validated, `04` pending scheduled positive verification, polished dashboard ready for redeploy
-- **Phase 3 — Threat Intel Enrichment & Risk Scoring**: Implemented & offline-tested (`enrichment/`, [enrichment_and_risk_scoring.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/enrichment_and_risk_scoring.md))
-- **Phase 4 — Automated Incident Response & TTL Rollback**: Implemented & offline-tested (`response/`, [incident_response.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/incident_response.md))
-- **Phase 5 — Incident Reporting, MITRE ATT&CK & MTTD/MTTR**: Implemented & offline-tested (`incident-reports/`, `architecture/`)
+## Development Status & Validation Boundaries
+
+- **Phase 1 — Infrastructure & NTP Sync**: Live-verified ([docs/time_synchronization.md](docs/time_synchronization.md)).
+- **Phase 2 — SPL Detections & SOC Dashboard**: `01`–`03` live-validated; `04` remains `PARTIALLY VALIDATED` (saved alert in Splunk still holds synthetic `| makeresults` test query). Dashboard deployed & verified on Splunk `10.6.2.5` ([docs/dashboard_deployment.md](docs/dashboard_deployment.md)).
+- **Phase 3 — Enrichment & Risk Scoring**: Implemented & offline-tested ([docs/enrichment_and_risk_scoring.md](docs/enrichment_and_risk_scoring.md)). Uses local synthetic IOCs (`feed_type: synthetic_test_ioc`), not live external threat feeds.
+- **Phase 4 — Automated Response & TTL Rollback**: Implemented & offline-tested with mocked firewall runners ([docs/incident_response.md](docs/incident_response.md)). Live `ufw`/`iptables` execution and `systemd` timer activation are intentionally disabled by default pending explicit operator approval.
+- **Phase 5 — Incident Reporting & CI**: Implemented & offline-tested ([incident-reports/generate_report.py](incident-reports/generate_report.py), [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+See [docs/final_validation_report.md](docs/final_validation_report.md) for the complete offline vs. live validation matrix and known limitations.

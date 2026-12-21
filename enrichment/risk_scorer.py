@@ -47,11 +47,25 @@ def _recommended_action(priority: str, allowlisted: AllowlistMatch, rule_id: str
     return "monitor_and_correlate"
 
 
+def _safe_int(value: Any, default: int = 0) -> int:
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return default
+    if parsed != parsed or parsed in (float("inf"), float("-inf")):
+        return default
+    return max(0, int(parsed))
+
+
 def _extract_target_users(event: dict[str, Any]) -> list[str]:
     raw = event.get("target_user") or event.get("username") or event.get("usernames") or ""
     if isinstance(raw, list):
-        return [str(u).strip().lower() for u in raw if str(u).strip()]
-    return [part.strip().lower() for part in str(raw).split(",") if part.strip()]
+        tokens = [str(u).strip().lower() for u in raw if str(u).strip()]
+    else:
+        tokens = [part.strip().lower() for part in str(raw).split(",") if part.strip()]
+    return sorted(set(tokens))
 
 
 def score_detection(
@@ -60,9 +74,11 @@ def score_detection(
     ioc_indicators: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Enrich a detection match with threat intel, MITRE ATT&CK, and explainable risk score."""
-    rule_id = str(event.get("rule_id", "")).strip()
-    src_ip = str(event.get("src_ip", "")).strip()
-    attempts = int(float(event.get("failed_attempts") or event.get("prior_failures") or 0))
+    if not isinstance(event, dict):
+        raise TypeError("Detection event must be a dictionary.")
+    rule_id = str(event.get("rule_id") or "").strip()
+    src_ip = str(event.get("src_ip") or "").strip()
+    attempts = _safe_int(event.get("failed_attempts") if event.get("failed_attempts") is not None else event.get("prior_failures"))
     users = _extract_target_users(event)
 
     allow_entries = allowlist_entries if allowlist_entries is not None else load_allowlist()
@@ -115,6 +131,7 @@ def score_detection(
             "suppress_auto_block": allow_match.suppress_auto_block,
             "ioc_matched": ioc_match.matched,
             "ioc_source": ioc_match.source,
+            "ioc_feed_type": ioc_match.feed_type,
             "ioc_confidence": ioc_match.confidence,
             "mitre_technique_id": mitre["technique_id"],
             "mitre_technique_name": mitre["technique_name"],

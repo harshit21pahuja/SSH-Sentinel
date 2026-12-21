@@ -33,6 +33,15 @@ def test_compute_mttd_mttr() -> None:
     assert metrics["mttd_seconds"] == 299.0
     assert metrics["mttr_seconds"] == 12.0
 
+    # Missing, malformed, or negative-delta timestamps report None (Unavailable), never fabricated
+    bad = generate_report.compute_mttd_mttr(
+        first_event_utc="2026-12-19T16:00:00Z",
+        detected_utc="2026-12-19T15:00:00Z",
+        responded_utc="not-a-timestamp",
+    )
+    assert bad["mttd_seconds"] is None
+    assert bad["mttr_seconds"] is None
+
 
 def test_end_to_end_enrichment_response_and_report(tmp_path: Path) -> None:
     raw_detection = {
@@ -79,3 +88,26 @@ def test_end_to_end_enrichment_response_and_report(tmp_path: Path) -> None:
     assert "T1078" in md
     assert "MTTD (seconds)**: 249.0" in md
     assert "temporary_block_dry_run" in md
+
+
+def test_e2e_demo_script_pipeline(tmp_path: Path) -> None:
+    demo_spec = importlib.util.spec_from_file_location(
+        "run_e2e_demo",
+        REPO_ROOT / "scripts" / "run_e2e_demo.py",
+    )
+    assert demo_spec and demo_spec.loader
+    run_e2e_demo = importlib.util.module_from_spec(demo_spec)
+    demo_spec.loader.exec_module(run_e2e_demo)
+
+    summary = run_e2e_demo.run_pipeline(
+        REPO_ROOT / "datasets" / "synthetic_ssh_auth_samples.txt",
+        tmp_path / "e2e",
+        incident_id="INC-E2E-TEST",
+    )
+    assert summary["detections"] == 3
+    assert (tmp_path / "e2e" / "simulated_blocks.json").exists()
+    assert not (tmp_path / "e2e" / "active_blocks.json").exists()
+    assert (tmp_path / "e2e" / "response_audit.jsonl").exists()
+    report_text = Path(summary["report_path"]).read_text(encoding="utf-8")
+    assert "# Incident Report: INC-E2E-TEST" in report_text
+    assert "SSH-SENTINEL-003" in report_text

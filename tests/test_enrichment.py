@@ -41,12 +41,33 @@ def test_risk_scoring_explainability_and_compromise_boundary() -> None:
     }
     enriched = score_detection(event)
     # base 70 + volume(5) 5 + privileged(root) 10 = 85 -> critical
+    # 192.168.43.1 is allowlisted against blocking (suppress_auto_block=True) with risk_delta=0 so visibility is preserved
     assert enriched["risk_score"] == 85
     assert enriched["priority"] == "critical"
-    assert enriched["allowlisted"] is False
+    assert enriched["allowlisted"] is True
+    assert enriched["suppress_auto_block"] is True
     assert enriched["confirmed_compromise"] is False
     assert enriched["mitre_technique_id"] == "T1078"
     assert any("privileged_target_user(root)" in item for item in enriched["score_breakdown"])
+
+
+def test_malformed_inputs_and_score_clamping() -> None:
+    malformed = {
+        "rule_id": "SSH-SENTINEL-003",
+        "src_ip": "198.51.100.42",
+        "target_user": ["root", "ROOT", "admin", ""],
+        "failed_attempts": "not-a-number",
+    }
+    enriched = score_detection(malformed)
+    # base 70 + privileged(admin,root) 10 + ioc 20 = 100 (clamped)
+    assert 0 <= enriched["risk_score"] <= 100
+    assert enriched["risk_score"] == 100
+    assert enriched["ioc_feed_type"] == "synthetic_test_ioc"
+    assert enriched["confirmed_compromise"] is False
+
+    empty_evt = score_detection({})
+    assert empty_evt["ip_scope"] == "invalid"
+    assert 0 <= empty_evt["risk_score"] <= 100
 
 
 def test_ioc_match_and_allowlist_suppression() -> None:

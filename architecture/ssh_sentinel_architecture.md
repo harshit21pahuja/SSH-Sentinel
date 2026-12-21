@@ -16,6 +16,6 @@ flowchart LR
 ## Network & Security Boundaries
 
 - **Host-only lab network**: `192.168.43.0/24` (Kali `192.168.43.1`, Ubuntu `192.168.43.10`).
-- **Time synchronization**: Kali Chrony NTP server (`UDP 123`) -> Ubuntu `systemd-timesyncd` ([time_synchronization.md](file:///home/harshitpahuja/Desktop/SSH-Sentinel/docs/time_synchronization.md)).
+- **Time synchronization**: Kali Chrony NTP server (`UDP 123`) -> Ubuntu `systemd-timesyncd` ([time_synchronization.md](../docs/time_synchronization.md)).
 - **Splunk management API**: Port `8089` remains unexposed on the host; dashboard deployment uses `docker exec` via `/opt/splunk/bin/splunk cmd python3`.
 - **Response safety**: Dry-run by default, strict `allowlist.json` enforcement, and TTL-based automatic rollback.

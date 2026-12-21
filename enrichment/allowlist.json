@@ -1,5 +1,5 @@
 {
-  "description": "Trusted IP allowlist for SSH Sentinel enrichment and response safety controls.",
+  "description": "Trusted IP allowlist for SSH Sentinel response safety controls. Suppresses auto-blocking without suppressing detection visibility.",
   "entries": [
     {
       "cidr": "127.0.0.0/8",
@@ -14,6 +14,27 @@
       "role": "loopback",
       "suppress_auto_block": true,
       "risk_delta": -30
+    },
+    {
+      "cidr": "169.254.0.0/16",
+      "label": "link-local-ipv4",
+      "role": "infrastructure",
+      "suppress_auto_block": true,
+      "risk_delta": 0
+    },
+    {
+      "cidr": "fe80::/10",
+      "label": "link-local-ipv6",
+      "role": "infrastructure",
+      "suppress_auto_block": true,
+      "risk_delta": 0
+    },
+    {
+      "cidr": "192.168.43.1/32",
+      "label": "kali-management-host",
+      "role": "management_host",
+      "suppress_auto_block": true,
+      "risk_delta": 0
     },
     {
       "cidr": "192.168.43.10/32",

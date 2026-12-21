@@ -15,7 +15,12 @@ if str(REPO_ROOT) not in sys.path:
 
 from enrichment.threat_intel import DEFAULT_ALLOWLIST_PATH  # noqa: E402
 from response.firewall import FirewallBackend  # noqa: E402
-from response.responder import DEFAULT_AUDIT_PATH, DEFAULT_STATE_PATH, ResponseEngine  # noqa: E402
+from response.responder import (  # noqa: E402
+    DEFAULT_AUDIT_PATH,
+    DEFAULT_AUTHORIZED_TARGETS,
+    DEFAULT_STATE_PATH,
+    ResponseEngine,
+)
 
 
 def _read_enriched_events(path: Path) -> list[dict[str, Any]]:
@@ -39,9 +44,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--state-file", type=Path, default=DEFAULT_STATE_PATH)
     parser.add_argument("--audit-file", type=Path, default=DEFAULT_AUDIT_PATH)
     parser.add_argument(
+        "--authorized-host",
+        action="append",
+        dest="authorized_hosts",
+        help="Authorized target SSH host/IP (repeatable).",
+    )
+    parser.add_argument(
         "--execute",
         action="store_true",
-        help="Apply live firewall commands (default is dry-run).",
+        help="Apply live firewall commands (default is dry-run; requires --confirm-live-firewall).",
+    )
+    parser.add_argument(
+        "--confirm-live-firewall",
+        action="store_true",
+        help="Explicit approval flag required alongside --execute.",
     )
     parser.add_argument(
         "--rollback-expired",
@@ -55,6 +71,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.execute and not args.confirm_live_firewall:
+        print(
+            "ERROR: Live firewall execution (--execute) requires explicit --confirm-live-firewall approval.",
+            file=sys.stderr,
+        )
+        return 2
+
+    authorized = tuple(args.authorized_hosts) if args.authorized_hosts else DEFAULT_AUTHORIZED_TARGETS
     firewall = FirewallBackend(backend=args.backend, dry_run=not args.execute)
     engine = ResponseEngine(
         firewall=firewall,
@@ -63,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         audit_path=args.audit_file,
         min_risk_score=args.min_risk,
         default_ttl_seconds=args.ttl_seconds,
+        authorized_target_hosts=authorized,
     )
 
     outputs: list[Any] = []

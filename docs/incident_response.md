@@ -6,9 +6,10 @@ Phase 4 implements allowlist-guarded temporary SSH IP blocking and automatic TTL
 
 ## Components
 
-- [firewall.py](file:///home/harshitpahuja/Desktop/SSH-Sentinel/response/firewall.py): `FirewallBackend` supporting `ufw` and `iptables`/`ip6tables` using argument lists (`shell=False`) and strict IP validation (`ipaddress`), refusing loopback, unspecified, and multicast addresses.
-- [responder.py](file:///home/harshitpahuja/Desktop/SSH-Sentinel/response/responder.py): `ResponseEngine` enforcing `enrichment/allowlist.json` (`suppress_auto_block`), risk-score thresholding (`min_risk_score`, default `70`), duplicate-block idempotency, TTL expiration (`default_ttl_seconds=900`), automatic rollback, and JSONL audit logging (`runtime/response_audit.jsonl`).
-- [respond.py](file:///home/harshitpahuja/Desktop/SSH-Sentinel/response/respond.py): CLI defaulting to **dry-run** unless `--execute` is explicitly passed.
+- [firewall.py](../response/firewall.py): `FirewallBackend` supporting `ufw` and `iptables`/`ip6tables` using argument lists (`shell=False`), strict IP validation (`ipaddress`), and `ssh-sentinel-block` rule tagging.
+- [responder.py](../response/responder.py): `ResponseEngine` enforcing `enrichment/allowlist.json` (`suppress_auto_block`), isolated live (`runtime/active_blocks.json`) vs. simulated (`runtime/simulated_blocks.json`) state, atomic file writes with `fcntl` locking, target-host verification, original-backend rollback, and JSONL audit logging (`runtime/response_audit.jsonl`).
+- [respond.py](../response/respond.py): CLI defaulting to **dry-run** (`--execute` additionally requires `--confirm-live-firewall`).
+- [ssh-sentinel-rollback.service](../response/systemd/ssh-sentinel-rollback.service) & [ssh-sentinel-rollback.timer](../response/systemd/ssh-sentinel-rollback.timer): Periodic 60-second `Persistent=true` systemd timer for automatic TTL rollback (not activated by default).
 
 ## Safety Controls
 
@@ -30,7 +31,16 @@ Roll back expired temporary blocks:
 python3 response/respond.py --rollback-expired
 ```
 
-Apply live `ufw` blocks (requires root/`sudo` on the SSH target host):
+Apply live `ufw` blocks (requires root/`sudo` and explicit `--confirm-live-firewall` approval):
 ```bash
-sudo python3 response/respond.py --input enriched.json --backend ufw --ttl-seconds 900 --execute
+sudo python3 response/respond.py --input enriched.json --backend ufw --ttl-seconds 900 --execute --confirm-live-firewall
+```
+
+## Periodic TTL Rollback (systemd)
+
+Unit files are provided in `response/systemd/` (not activated automatically):
+```bash
+sudo cp response/systemd/ssh-sentinel-rollback.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ssh-sentinel-rollback.timer
 ```

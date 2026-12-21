@@ -1,0 +1,12 @@
+[Unit]
+Description=Periodic TTL Rollback Timer for SSH Sentinel Temporary Blocks
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=60s
+AccuracySec=10s
+Persistent=true
+Unit=ssh-sentinel-rollback.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=SSH Sentinel Automatic TTL Firewall Rollback
+After=network-online.target ufw.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ssh-sentinel
+ExecStart=/usr/bin/python3 /opt/ssh-sentinel/response/respond.py --rollback-expired --execute --confirm-live-firewall
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/ssh-sentinel/runtime
+StandardOutput=journal
+StandardError=journal

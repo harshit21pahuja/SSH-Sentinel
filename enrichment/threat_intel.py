@@ -32,6 +32,7 @@ class AllowlistMatch:
 class IocMatch:
     matched: bool
     source: str | None = None
+    feed_type: str | None = None
     category: str | None = None
     confidence: int = 0
     notes: str | None = None
@@ -98,6 +99,7 @@ def match_ioc_feed(ip_str: str, indicators: list[dict[str, Any]]) -> IocMatch:
             return IocMatch(
                 matched=True,
                 source=item.get("source"),
+                feed_type=item.get("feed_type", "local_ioc"),
                 category=item.get("category"),
                 confidence=int(item.get("confidence", 0)),
                 notes=item.get("notes"),

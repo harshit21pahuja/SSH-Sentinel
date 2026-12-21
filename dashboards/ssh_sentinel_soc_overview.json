@@ -42,7 +42,7 @@
       "name": "Total Failed SSH Password Attempts",
       "options": {
         "extend": "ds_ssh_auth_base",
-        "query": "| stats sum(failure_weight) AS failed_attempts"
+        "query": "| stats sum(failure_weight) AS failed_attempts | eval failed_attempts=coalesce(failed_attempts, 0)"
       }
     },
     "ds_successful_logins": {
@@ -50,7 +50,7 @@
       "name": "Successful SSH Password Logins",
       "options": {
         "extend": "ds_ssh_auth_base",
-        "query": "| stats sum(success_weight) AS successful_logins"
+        "query": "| stats sum(success_weight) AS successful_logins | eval successful_logins=coalesce(successful_logins, 0)"
       }
     },
     "ds_unique_src_ips": {
@@ -269,12 +269,12 @@
           "Detected At (UTC)": { "width": 165 },
           "Rule ID": { "width": 135 },
           "Detection": { "width": 210 },
-          "Severity": { "width": 85 },
+          "Severity": { "width": 105 },
           "Target Host": { "width": 130 },
           "Source IP": { "width": 115 },
           "Target User": { "width": 110 },
           "Failed Attempts": { "width": 110 },
-          "Details": { "width": 190 },
+          "Details": { "width": 170 },
           "Triage Status": { "width": 150 }
         }
       }

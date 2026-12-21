@@ -2,7 +2,7 @@
 
 ## Overview
 
-The SOC dashboard is defined using Splunk Dashboard Studio v2 (`<dashboard version="2" theme="dark">`) in [ssh_sentinel_soc_overview.json](file:///home/harshitpahuja/Desktop/SSH-Sentinel/dashboards/ssh_sentinel_soc_overview.json) and deployed via [deploy_dashboard.py](file:///home/harshitpahuja/Desktop/SSH-Sentinel/dashboards/deploy_dashboard.py).
+The SOC dashboard is defined using Splunk Dashboard Studio v2 (`<dashboard version="2" theme="dark">`) in [ssh_sentinel_soc_overview.json](../dashboards/ssh_sentinel_soc_overview.json) and deployed via [deploy_dashboard.py](../dashboards/deploy_dashboard.py).
 
 ## Included Panels
 

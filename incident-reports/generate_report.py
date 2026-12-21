@@ -15,13 +15,18 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 
-def _parse_ts(ts: str) -> datetime:
+def _parse_ts(ts: str) -> datetime | None:
     cleaned = ts.strip()
+    if not cleaned:
+        return None
     if cleaned.endswith(" UTC"):
         cleaned = cleaned[:-4].strip().replace(" ", "T") + "+00:00"
     elif cleaned.endswith("Z"):
         cleaned = cleaned[:-1] + "+00:00"
-    dt = datetime.fromisoformat(cleaned)
+    try:
+        dt = datetime.fromisoformat(cleaned)
+    except ValueError:
+        return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -35,10 +40,17 @@ def compute_mttd_mttr(
     """Compute detection latency (MTTD) and response latency (MTTR) in seconds."""
     mttd: float | None = None
     mttr: float | None = None
-    if first_event_utc and detected_utc:
-        mttd = round((_parse_ts(detected_utc) - _parse_ts(first_event_utc)).total_seconds(), 2)
-    if detected_utc and responded_utc:
-        mttr = round((_parse_ts(responded_utc) - _parse_ts(detected_utc)).total_seconds(), 2)
+    t_first = _parse_ts(first_event_utc) if first_event_utc else None
+    t_detect = _parse_ts(detected_utc) if detected_utc else None
+    t_resp = _parse_ts(responded_utc) if responded_utc else None
+    if t_first is not None and t_detect is not None:
+        delta = round((t_detect - t_first).total_seconds(), 2)
+        if delta >= 0:
+            mttd = delta
+    if t_detect is not None and t_resp is not None:
+        delta = round((t_resp - t_detect).total_seconds(), 2)
+        if delta >= 0:
+            mttr = delta
     return {"mttd_seconds": mttd, "mttr_seconds": mttr}
 
 
@@ -89,8 +101,8 @@ def build_incident_report(
         f"- **Status**: {status_label}",
         f"- **Detections Correlated**: {len(sorted_events)}",
         f"- **Peak Risk Score**: {max_risk}/100",
-        f"- **MTTD (seconds)**: {metrics['mttd_seconds'] if metrics['mttd_seconds'] is not None else 'N/A'}",
-        f"- **MTTR (seconds)**: {metrics['mttr_seconds'] if metrics['mttr_seconds'] is not None else 'N/A'}",
+        f"- **MTTD (seconds)**: {metrics['mttd_seconds'] if metrics['mttd_seconds'] is not None else 'Unavailable'}",
+        f"- **MTTR (seconds)**: {metrics['mttr_seconds'] if metrics['mttr_seconds'] is not None else 'Unavailable'}",
         "",
         "## MITRE ATT&CK Mapping",
         "",
