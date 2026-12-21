@@ -21,6 +21,12 @@ flowchart LR
 
 See [architecture/ssh_sentinel_architecture.md](architecture/ssh_sentinel_architecture.md) for network and security boundaries.
 
+## SOC Dashboard Preview
+
+![SSH Sentinel SOC Overview](screenshots/01_soc_dashboard_overview.png)
+
+![SSH Sentinel Detection Results and Triggered Alerts](screenshots/02_soc_detections_and_alerts.png)
+
 ## Detection Coverage & MITRE ATT&CK Mapping
 
 | Rule ID | Detection | MITRE Technique | Tactic | Validation Status |
